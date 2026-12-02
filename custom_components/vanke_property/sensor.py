@@ -284,32 +284,41 @@ def _account_entities(
                 }
                 for house in data.get("houses", [])
             ],
+            "carports": [
+                {
+                    "code": carport.get("parking_code"),
+                    "name": carport.get("parking_name"),
+                    "total_charge": carport.get("total_charge"),
+                    "latest_cycle": (carport.get("latest") or {}).get("cycle"),
+                }
+                for carport in data.get("carports", [])
+            ],
+            "房产欠费": data.get("total_unpaid", 0.0),
+            "车位欠费": data.get("total_carport_unpaid", 0.0),
             "prepay_account": data.get("prepay", {}),
             "prepay_bills": data.get("prepay_bills", {}),
             "updated_at": data.get("updated_at"),
         }
 
+    def _total_unpaid(data: dict[str, Any]) -> float:
+        """房产 + 车位一起算，避免「全部欠费」只算房子造成歧义。"""
+        return round(
+            float(data.get("total_unpaid") or 0.0)
+            + float(data.get("total_carport_unpaid") or 0.0),
+            2,
+        )
+
     return [
         VankeSensor(
             coordinator, entry,
-            key="account_unpaid_total", name="全部欠费合计",
-            value_fn=lambda d: d.get("total_unpaid", 0.0),
+            key="account_unpaid_total", name="全部欠费合计（含车位）",
+            value_fn=_total_unpaid,
             attrs_fn=_attrs,
-        ),
-        VankeSensor(
-            coordinator, entry,
-            key="account_payable_total", name="全部可缴合计",
-            value_fn=lambda d: d.get("total_payable", 0.0),
         ),
         VankeSensor(
             coordinator, entry,
             key="account_balance_total", name="预存余额合计",
             value_fn=lambda d: d.get("total_balance", 0.0),
-        ),
-        VankeSensor(
-            coordinator, entry,
-            key="account_carport_unpaid", name="车位欠费合计",
-            value_fn=lambda d: d.get("total_carport_unpaid", 0.0),
         ),
     ]
 
@@ -526,16 +535,6 @@ def _carport_entities(
                 "说明": _carport(d, c).get("note"),
                 "本期账期": (_carport(d, c).get("latest") or {}).get("cycle"),
                 "月份": _compact_months(_carport(d, c).get("months", [])),
-            },
-            device_info=dev,
-        ),
-        VankeSensor(
-            coordinator, entry,
-            key=f"car_{code}_latest_total", name="车位本期合计",
-            value_fn=lambda d, c=code: (_carport(d, c).get("latest") or {}).get("total", 0.0),
-            attrs_fn=lambda d, c=code: {
-                "账期": (_carport(d, c).get("latest") or {}).get("cycle"),
-                "明细": (_carport(d, c).get("latest") or {}).get("items", []),
             },
             device_info=dev,
         ),

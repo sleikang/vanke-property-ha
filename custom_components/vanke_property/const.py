@@ -2,7 +2,7 @@
 
 DOMAIN = "vanke_property"
 NAME = "万科物业"
-VERSION = "1.3.0"
+VERSION = "1.4.0"
 
 # 线上网关（ChaosHost）+ 支付通道（NewPayChannelHost），来自 APK 逆向
 BASE_URL = "https://api.5th.zone/p/chaos/"
